@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <defs>
+    <linearGradient id="body" x1="13" y1="13" x2="83" y2="84" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D6A6FF"/>
+      <stop offset=".48" stop-color="#A46AF1"/>
+      <stop offset="1" stop-color="#7142CF"/>
+    </linearGradient>
+    <linearGradient id="lens" x1="33" y1="35" x2="65" y2="66" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#27153F"/>
+      <stop offset="1" stop-color="#110D1B"/>
+    </linearGradient>
+    <filter id="glow" x="0" y="0" width="96" height="96" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+  <path d="M27 21.5h11l5-7h14l5 7h7A15.5 15.5 0 0 1 84.5 37v28A15.5 15.5 0 0 1 69 80.5H27A15.5 15.5 0 0 1 11.5 65V37A15.5 15.5 0 0 1 27 21.5Z" fill="#A467F0" opacity=".55" filter="url(#glow)"/>
+  <path d="M27 19.5h11l5-7h14l5 7h7A15.5 15.5 0 0 1 84.5 35v28A15.5 15.5 0 0 1 69 78.5H27A15.5 15.5 0 0 1 11.5 63V35A15.5 15.5 0 0 1 27 19.5Z" fill="url(#body)" stroke="#E3C9FF" stroke-opacity=".72"/>
+  <path d="M27 19.5h11l5-7h14l5 7h7A15.5 15.5 0 0 1 84.5 35v28A15.5 15.5 0 0 1 69 78.5H27A15.5 15.5 0 0 1 11.5 63V35A15.5 15.5 0 0 1 27 19.5Z" stroke="white" stroke-opacity=".15"/>
+  <circle cx="48" cy="49" r="17" fill="url(#lens)" stroke="#F0DBFF" stroke-width="2"/>
+  <circle cx="48" cy="49" r="10.5" fill="#804FBC" stroke="#DDBFFF" stroke-opacity=".8"/>
+  <circle cx="48" cy="49" r="5.5" fill="#E4C9FF"/>
+  <circle cx="70" cy="32" r="3" fill="#F7E9FF"/>
+  <path d="M22 30h5" stroke="white" stroke-opacity=".52" stroke-width="2" stroke-linecap="round"/>
+</svg>

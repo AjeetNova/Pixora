@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#09080d">
+    <meta name="description" content="PIXORA keeps your favorite photos and memories beautifully organized.">
+    <title>PIXORA — Your Photos. Your Memories.</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></symbol>
+      <symbol id="i-album" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.8 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.8-1l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.8-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.8 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.9Z"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5"/><path d="M4 16v4h16v-4"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v6m4-6v6"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-7-7 7 7-7 7"/></symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Zm7 12 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15ZM5 2l.8 2.2L8 5l-2.2.8L5 8l-.8-2.2L2 5l2.2-.8L5 2Z"/></symbol>
+    </svg>
+
+    <div class="splash" id="splash" aria-label="Loading PIXORA">
+      <div class="splash-orbit splash-orbit-one"></div>
+      <div class="splash-orbit splash-orbit-two"></div>
+      <img class="splash-logo" src="assets/logo.svg" alt="">
+      <div class="splash-name">PIXORA</div>
+      <p>Your Photos. Your Memories.</p>
+      <span class="loader" aria-hidden="true"></span>
+    </div>
+
+    <div class="app-shell" id="app">
+      <aside class="sidebar">
+        <a class="brand" href="#home" data-page="home" aria-label="PIXORA home">
+          <img src="assets/logo.svg" alt="">
+          <span>PIXORA</span>
+        </a>
+        <div class="sidebar-label">LIBRARY</div>
+        <nav class="side-nav" aria-label="Main navigation">
+          <button class="nav-link active" data-page="home"><svg><use href="#i-home"/></svg><span>Home</span></button>
+          <button class="nav-link" data-page="gallery"><svg><use href="#i-grid"/></svg><span>Gallery</span><span class="nav-count" id="gallery-nav-count">0</span></button>
+          <button class="nav-link" data-page="favorites"><svg><use href="#i-heart"/></svg><span>Favorites</span></button>
+          <button class="nav-link" data-page="albums"><svg><use href="#i-album"/></svg><span>Albums</span></button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="storage-card"><span class="storage-orb"></span><strong>Your memories stay yours.</strong><p>Photos are only kept in this browser session.</p></div>
+          <button class="nav-link" data-page="settings"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
+          <div class="sidebar-user"><div class="avatar">P</div><div><strong>Photo space</strong><small>Personal library</small></div></div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="mobile-brand"><img src="assets/logo.svg" alt=""><span>PIXORA</span></div>
+          <div class="breadcrumb"><span>Workspace</span><span class="crumb-slash">/</span><strong id="page-title">Home</strong></div>
+          <div class="top-actions">
+            <button class="icon-button notification-button" id="notifications-button" aria-label="Notifications"><svg><use href="#i-bell"/></svg><i></i></button>
+            <button class="profile-button" id="profile-button" aria-label="Profile information"><span class="avatar">P</span><span class="profile-name">My space</span><svg><use href="#i-more"/></svg></button>
+          </div>
+        </header>
+
+        <section class="page-section active" id="page-home" data-title="Home">
+          <section class="welcome-card">
+            <div class="welcome-copy">
+              <span class="eyebrow"><svg><use href="#i-sparkle"/></svg> YOUR PERSONAL PHOTO SPACE</span>
+              <h1>Your Memories,<br><em>Your Space</em></h1>
+              <p>Keep your favorite moments organized, all in one beautiful place.</p>
+              <button class="button button-light" data-action="add-photos"><svg><use href="#i-upload"/></svg> Add your first photos</button>
+            </div>
+            <div class="welcome-art" aria-hidden="true">
+              <div class="art-glow"></div><div class="art-frame art-frame-back"><span></span></div>
+              <div class="art-frame art-frame-front"><span class="art-sun"></span><span class="art-mountain"></span><span class="art-mountain art-mountain-two"></span></div>
+              <div class="art-spark art-spark-a">✦</div><div class="art-spark art-spark-b">✧</div>
+            </div>
+          </section>
+
+          <section class="stats-grid" aria-label="Photo library statistics">
+            <article class="stat-card"><div class="stat-icon violet"><svg><use href="#i-image"/></svg></div><div class="stat-copy"><span>Total photos</span><strong id="stat-photos">0</strong><small>Your visual collection</small></div><span class="stat-decoration">01</span></article>
+            <article class="stat-card"><div class="stat-icon rose"><svg><use href="#i-album"/></svg></div><div class="stat-copy"><span>Total albums</span><strong id="stat-albums">0</strong><small>Moments, grouped</small></div><span class="stat-decoration">02</span></article>
+            <article class="stat-card"><div class="stat-icon gold"><svg><use href="#i-heart"/></svg></div><div class="stat-copy"><span>Favorites</span><strong id="stat-favorites">0</strong><small>Close to your heart</small></div><span class="stat-decoration">03</span></article>
+          </section>
+
+          <section class="quick-actions">
+            <div class="section-heading"><div><span class="eyebrow">MAKE IT YOURS</span><h2>A little more organized</h2></div></div>
+            <div class="action-grid">
+              <button class="action-card" data-action="add-photos"><span class="action-icon upload"><svg><use href="#i-upload"/></svg></span><span><strong>Add photos</strong><small>Bring a moment into PIXORA</small></span><svg class="action-arrow"><use href="#i-arrow"/></svg></button>
+              <button class="action-card" data-action="create-album"><span class="action-icon album"><svg><use href="#i-plus"/></svg></span><span><strong>Create an album</strong><small>Give your memories a home</small></span><svg class="action-arrow"><use href="#i-arrow"/></svg></button>
+              <button class="action-card" data-page="favorites"><span class="action-icon favorite"><svg><use href="#i-heart"/></svg></span><span><strong>View favorites</strong><small>Your most-loved moments</small></span><svg class="action-arrow"><use href="#i-arrow"/></svg></button>
+            </div>
+          </section>
+
+          <section class="recent-section">
+            <div class="section-heading recent-heading"><div><span class="eyebrow">FRESHLY ADDED</span><h2>Recent photos</h2></div><button class="text-button" data-page="gallery">View gallery <svg><use href="#i-arrow"/></svg></button></div>
+            <div class="photo-grid" id="recent-grid"></div>
+            <div class="empty-state" id="recent-empty"><div class="empty-art"><span class="empty-sun"></span><span class="empty-hill"></span><span class="empty-hill second"></span><svg><use href="#i-image"/></svg></div><h3>Your story starts here</h3><p>Add a few photos to turn this space into your personal gallery.</p><button class="button button-primary" data-action="add-photos"><svg><use href="#i-plus"/></svg> Add photos</button></div>
+          </section>
+        </section>
+
+        <section class="page-section" id="page-gallery" data-title="Gallery">
+          <div class="page-intro"><div><span class="eyebrow">YOUR COLLECTION</span><h1>Gallery</h1><p>Every moment, gathered in one place.</p></div><button class="button button-primary" data-action="add-photos"><svg><use href="#i-upload"/></svg> Add photos</button></div>
+          <div class="gallery-toolbar"><label class="search-box"><svg><use href="#i-search"/></svg><input id="photo-search" type="search" placeholder="Search your photos..." aria-label="Search photos"></label><div class="gallery-tools"><button class="text-button" id="clear-album-filter" hidden>All photos <svg><use href="#i-close"/></svg></button><span id="gallery-result-count">0 photos</span></div></div>
+          <div class="photo-grid gallery-grid" id="gallery-grid"></div>
+          <div class="empty-state compact-empty" id="gallery-empty"><div class="empty-art"><span class="empty-sun"></span><span class="empty-hill"></span><span class="empty-hill second"></span><svg><use href="#i-image"/></svg></div><h3 id="gallery-empty-title">No photos just yet</h3><p id="gallery-empty-copy">Your gallery is ready when you are.</p><button class="button button-primary" data-action="add-photos"><svg><use href="#i-plus"/></svg> Choose photos</button></div>
+          <div class="empty-state compact-empty" id="search-empty" hidden><div class="empty-art"><svg><use href="#i-search"/></svg></div><h3>No matches found</h3><p>Try a different search term.</p></div>
+        </section>
+
+        <section class="page-section" id="page-favorites" data-title="Favorites">
+          <div class="page-intro"><div><span class="eyebrow">THE ONES YOU LOVE</span><h1>Favorites</h1><p>Keep your most treasured moments close.</p></div></div>
+          <div class="photo-grid gallery-grid" id="favorites-grid"></div>
+          <div class="empty-state compact-empty" id="favorites-empty"><div class="empty-art heart-empty"><svg><use href="#i-heart"/></svg></div><h3>A little love goes a long way</h3><p>Tap the heart on any photo to save it here.</p><button class="button button-primary" data-page="gallery">Explore gallery <svg><use href="#i-arrow"/></svg></button></div>
+        </section>
+
+        <section class="page-section" id="page-albums" data-title="Albums">
+          <div class="page-intro"><div><span class="eyebrow">LIFE IN CHAPTERS</span><h1>Your albums</h1><p>Collections for every place, person, and feeling.</p></div><button class="button button-primary" data-action="create-album"><svg><use href="#i-plus"/></svg> New album</button></div>
+          <div class="album-grid" id="album-grid"></div>
+          <div class="empty-state compact-empty" id="albums-empty"><div class="empty-art album-empty"><svg><use href="#i-album"/></svg></div><h3>Make room for a new chapter</h3><p>Create an album and give your favorite moments a place of their own.</p><button class="button button-primary" data-action="create-album"><svg><use href="#i-plus"/></svg> Create an album</button></div>
+        </section>
+
+        <section class="page-section" id="page-settings" data-title="Settings">
+          <div class="page-intro"><div><span class="eyebrow">YOUR PIXORA</span><h1>Settings</h1><p>A few details about how this photo space works.</p></div></div>
+          <div class="settings-card"><div class="settings-row"><div class="settings-mark"><svg><use href="#i-image"/></svg></div><div><strong>Temporary photo library</strong><p>Photos are previewed in this browser session only. They are not uploaded or saved permanently.</p></div><span class="status-pill">SESSION ONLY</span></div><div class="settings-row"><div class="settings-mark"><svg><use href="#i-album"/></svg></div><div><strong>Albums and favorites</strong><p>Organizing is available while this page stays open. Persistent offline storage is planned for a future release.</p></div></div><div class="settings-row"><div class="settings-mark"><svg><use href="#i-trash"/></svg></div><div><strong>Clear this session</strong><p>Remove the current photos and albums from this page.</p></div><button class="button button-danger" id="clear-session">Clear session</button></div><div class="settings-footnote">PIXORA runs entirely in your browser. Your selected images never leave your device.</div></div>
+        </section>
+      </main>
+
+      <nav class="bottom-nav" aria-label="Mobile navigation">
+        <button class="bottom-link active" data-page="home"><svg><use href="#i-home"/></svg><span>Home</span></button>
+        <button class="bottom-link" data-page="gallery"><svg><use href="#i-grid"/></svg><span>Gallery</span></button>
+        <button class="bottom-link" data-page="favorites"><svg><use href="#i-heart"/></svg><span>Favorites</span></button>
+        <button class="bottom-link" data-page="albums"><svg><use href="#i-album"/></svg><span>Albums</span></button>
+        <button class="bottom-link" data-page="settings"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
+      </nav>
+    </div>
+
+    <input id="photo-input" type="file" accept="image/*" multiple hidden>
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+    <dialog class="app-dialog" id="album-dialog">
+      <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Close"><svg><use href="#i-close"/></svg></button></form>
+      <div class="dialog-symbol"><svg><use href="#i-album"/></svg></div><span class="eyebrow">A NEW CHAPTER</span><h2>Create an album</h2><p>Give this collection a name you'll remember.</p>
+      <form id="album-form"><label class="field-label" for="album-name">Album name</label><input id="album-name" maxlength="40" required placeholder="e.g. Summer in Italy"><div class="dialog-actions"><button type="button" class="button button-quiet" data-close-dialog>Cancel</button><button type="submit" class="button button-primary"><svg><use href="#i-plus"/></svg> Create album</button></div></form>
+    </dialog>
+    <dialog class="app-dialog" id="assign-dialog">
+      <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Close"><svg><use href="#i-close"/></svg></button></form>
+      <div class="dialog-symbol"><svg><use href="#i-album"/></svg></div><span class="eyebrow">KEEP IT TOGETHER</span><h2>Add to an album</h2><p>Choose where this moment belongs.</p>
+      <form id="assign-form"><label class="field-label" for="assign-album">Album</label><select id="assign-album" required></select><div class="dialog-actions"><button type="button" class="button button-quiet" data-close-dialog>Cancel</button><button type="submit" class="button button-primary"><svg><use href="#i-plus"/></svg> Add to album</button></div></form>
+    </dialog>
+    <dialog class="app-dialog photo-dialog" id="photo-dialog">
+      <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Close"><svg><use href="#i-close"/></svg></button></form>
+      <img id="photo-dialog-image" alt="">
+      <div class="photo-dialog-caption"><div><span class="eyebrow">YOUR MOMENT</span><h2 id="photo-dialog-title"></h2></div><button class="icon-button favorite-toggle dialog-favorite" id="dialog-favorite" aria-label="Toggle favorite"><svg><use href="#i-heart"/></svg></button></div>
+    </dialog>
+    <script src="script.js" defer></script>
+  </body>
+</html>

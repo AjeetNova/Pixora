@@ -1,0 +1,18 @@
+{
+  "name": "PIXORA — Your Photos. Your Memories.",
+  "short_name": "PIXORA",
+  "description": "A beautiful private space for your favorite photos and memories.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#09080d",
+  "theme_color": "#09080d",
+  "icons": [
+    {
+      "src": "./assets/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
