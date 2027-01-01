@@ -18,7 +18,96 @@
   };
   let activePhotoId = null;
   let activeAlbumId = null;
-  let toastTimer;
+  let database = null;
+  let isRestoring = true;
+
+  function openLibraryDatabase() {
+    return new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) {
+        reject(new Error("IndexedDB is not supported"));
+        return;
+      }
+      const request = indexedDB.open("pixora-library", 2);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos", { keyPath: "id" });
+        if (!db.objectStoreNames.contains("state")) db.createObjectStore("state");
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  function persistLibrary() {
+    if (!database || isRestoring) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction(["photos", "state"], "readwrite");
+      const photoStore = transaction.objectStore("photos");
+      const stateStore = transaction.objectStore("state");
+      photoStore.clear();
+      photos.forEach((photo) => {
+        photoStore.put({
+          id: photo.id,
+          name: photo.name,
+          type: photo.blob?.type || "",
+          size: photo.blob?.size || 0,
+          blob: photo.blob || null,
+          favorite: photo.favorite,
+          addedAt: photo.addedAt || Date.now()
+        });
+      });
+      stateStore.put(JSON.parse(JSON.stringify(albums)), "albums");
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    }).catch((error) => {
+      console.error("PIXORA could not save the library:", error);
+      showToast("Your latest change could not be saved locally.");
+    });
+  }
+
+  async function restoreLibrary() {
+    try {
+      database = await openLibraryDatabase();
+      const restored = await new Promise((resolve, reject) => {
+        const transaction = database.transaction(["photos", "state"], "readonly");
+        const photoStore = transaction.objectStore("photos");
+        const stateStore = transaction.objectStore("state");
+        const photoRequest = photoStore.getAll();
+        const albumRequest = stateStore.get("albums");
+        transaction.oncomplete = () => resolve({
+          photos: photoRequest.result || [],
+          albums: albumRequest.result || []
+        });
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+      });
+
+      restored.photos
+        .sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0))
+        .forEach((photo) => {
+          if (!photo.blob) return;
+          photos.push({
+            id: photo.id,
+            name: photo.name,
+            blob: photo.blob,
+            url: URL.createObjectURL(photo.blob),
+            favorite: Boolean(photo.favorite),
+            addedAt: photo.addedAt || 0
+          });
+        });
+      restored.albums.forEach((album) => {
+        albums.push(album);
+      });
+      renderPhotos();
+      renderAlbums();
+      if (photos.length) showToast("Your saved photo library is ready.");
+    } catch (error) {
+      console.error("PIXORA could not restore the library:", error);
+    } finally {
+      isRestoring = false;
+    }
+  }
 
   const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"></use></svg>`;
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
@@ -118,14 +207,17 @@
       photos.push({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
         name: file.name,
+        blob: file,
         url: URL.createObjectURL(file),
-        favorite: false
+        favorite: false,
+        addedAt: Date.now()
       });
     });
     if (imageFiles.length) {
       renderPhotos();
       renderAlbums();
-      showToast(`${imageFiles.length} ${imageFiles.length === 1 ? "photo added" : "photos added"} to your session.`);
+      persistLibrary();
+      showToast(`${imageFiles.length} ${imageFiles.length === 1 ? "photo added" : "photos added"} and saved offline.`);
     }
     elements.fileInput.value = "";
   }
@@ -135,6 +227,7 @@
     if (!photo) return;
     photo.favorite = !photo.favorite;
     renderPhotos();
+    persistLibrary();
     if (activePhotoId === id) updateDialogFavorite(photo);
   }
 
@@ -194,6 +287,7 @@
       if (index >= 0) {
         const [removed] = albums.splice(index, 1);
         renderAlbums();
+        persistLibrary();
         showToast(`“${removed.name}” album deleted.`);
       }
       return;
@@ -226,6 +320,7 @@
     albums.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name, photoIds: [] });
     elements.albumDialog.close();
     renderAlbums();
+    persistLibrary();
     navigate("albums");
     showToast(`“${name}” album created.`);
   });
@@ -241,6 +336,7 @@
     if (!album.photoIds.includes(photoId)) album.photoIds.push(photoId);
     elements.assignDialog.close();
     renderAlbums();
+    persistLibrary();
     showToast(`Added to “${album.name}”.`);
   });
   elements.search?.addEventListener("input", renderPhotos);
@@ -253,17 +349,18 @@
   });
   document.getElementById("clear-session").addEventListener("click", () => {
     if (!photos.length && !albums.length) {
-      showToast("Your session is already clear.");
+      showToast("Your photo library is already clear.");
       return;
     }
-    if (!window.confirm("Clear all photos, favorites, and albums from this session? This cannot be undone.")) return;
+    if (!window.confirm("Clear all photos, favorites, and albums saved in this browser? This cannot be undone.")) return;
     photos.forEach((photo) => URL.revokeObjectURL(photo.url));
     photos.length = 0;
     albums.length = 0;
+    persistLibrary();
     renderPhotos();
     renderAlbums();
     navigate("home");
-    showToast("Your session has been cleared.");
+    showToast("Your saved photo library has been cleared.");
   });
   elements.photoDialog.addEventListener("close", () => {
     document.getElementById("photo-dialog-image").removeAttribute("src");
@@ -273,6 +370,7 @@
   window.setTimeout(() => elements.splash.classList.add("is-hidden"), 1250);
   renderPhotos();
   renderAlbums();
+  restoreLibrary();
 
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => {

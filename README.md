@@ -7,8 +7,8 @@
 - Premium dark interface with a custom camera-inspired violet logo, animated splash screen, and responsive mobile navigation.
 - Add multiple images from your device; image previews, favorites, and albums update immediately.
 - Search the gallery, preview photos, create/delete albums, and clear the current session.
-- Client-side only: selected images are never uploaded. Phase 1 holds photos temporarily in browser memory and clears them when the page is closed or refreshed.
-- PWA-ready manifest and service worker cache the application shell for offline access after the first successful visit. Image persistence in IndexedDB is reserved for a future phase.
+- **Phase 2:** selected images are stored as blobs in IndexedDB along with favorites and album assignments. The library survives page refreshes and remains on this device, with no server upload.
+- PWA-ready manifest and service worker cache the application shell for offline access after the first successful visit.
 - No framework or build step required.
 
 ## Run locally
@@ -42,6 +42,6 @@ assets/
   logo.svg
 ```
 
-## Phase 2 direction
+## Storage
 
-The UI currently holds photo `File` objects through object URLs and keeps album/favorite state in memory. A future storage module can replace that temporary state with IndexedDB records and stored `Blob` data, with no server upload required.
+The IndexedDB database `pixora-library` stores photos in the `photos` object store and albums/favorites in the `state` object store. Browser data can be cleared through PIXORA Settings or the browser's site-data controls.
