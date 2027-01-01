@@ -1,382 +1,472 @@
 (() => {
   "use strict";
 
-  const photos = [];
-  const albums = [];
-  const elements = {
-    splash: document.getElementById("splash"),
-    fileInput: document.getElementById("photo-input"),
-    albumDialog: document.getElementById("album-dialog"),
-    assignDialog: document.getElementById("assign-dialog"),
-    albumForm: document.getElementById("album-form"),
-    albumName: document.getElementById("album-name"),
-    assignForm: document.getElementById("assign-form"),
-    assignAlbum: document.getElementById("assign-album"),
-    photoDialog: document.getElementById("photo-dialog"),
-    toastRegion: document.getElementById("toast-region"),
-    search: document.getElementById("photo-search")
-  };
-  let activePhotoId = null;
-  let activeAlbumId = null;
-  let database = null;
-  let isRestoring = true;
-
-  function openLibraryDatabase() {
-    return new Promise((resolve, reject) => {
-      if (!("indexedDB" in window)) {
-        reject(new Error("IndexedDB is not supported"));
-        return;
+  const app = window.Pixora = {
+    state: {
+      photos: [],
+      albums: [],
+      selected: new Set(),
+      page: "home",
+      activeAlbumId: null,
+      albumFilter: "",
+      favoritesOnly: false,
+      sort: "newest",
+      query: "",
+      visibleLimit: 72,
+      activePhotoId: null,
+      pendingAlbumPhotoIds: []
+    },
+    icon(name) {
+      return `<svg aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+    },
+    escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[character]);
+    },
+    createId() {
+      return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    },
+    showToast(message) {
+      const toast = document.createElement("div");
+      toast.className = "toast";
+      toast.textContent = message;
+      document.getElementById("toast-region").append(toast);
+      window.setTimeout(() => toast.remove(), 4200);
+    },
+    showError(error, context) {
+      console.error(`PIXORA: ${context}`, error);
+      if (error?.name === "QuotaExceededError") {
+        app.showToast("Device storage is full. Free up space in Trash or your browser settings, then try again.");
+      } else {
+        app.showToast(`${context} ${error?.message || "Please try again."}`);
       }
-      const request = indexedDB.open("pixora-library", 2);
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos", { keyPath: "id" });
-        if (!db.objectStoreNames.contains("state")) db.createObjectStore("state");
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-  }
-
-  function persistLibrary() {
-    if (!database || isRestoring) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      const transaction = database.transaction(["photos", "state"], "readwrite");
-      const photoStore = transaction.objectStore("photos");
-      const stateStore = transaction.objectStore("state");
-      photoStore.clear();
-      photos.forEach((photo) => {
-        photoStore.put({
-          id: photo.id,
-          name: photo.name,
-          type: photo.blob?.type || "",
-          size: photo.blob?.size || 0,
-          blob: photo.blob || null,
-          favorite: photo.favorite,
-          addedAt: photo.addedAt || Date.now()
-        });
+    },
+    updateStats() {
+      const active = app.state.photos.filter((photo) => !photo.trashedAt);
+      document.getElementById("stat-photos").textContent = active.length;
+      document.getElementById("stat-albums").textContent = app.state.albums.length;
+      document.getElementById("stat-favorites").textContent = active.filter((photo) => photo.favorite).length;
+    },
+    async confirm(title, message, acceptText = "Continue") {
+      const dialog = document.getElementById("confirm-dialog");
+      document.getElementById("confirm-title").textContent = title;
+      document.getElementById("confirm-copy").textContent = message;
+      document.getElementById("confirm-accept").textContent = acceptText;
+      dialog.showModal();
+      return new Promise((resolve) => {
+        app.confirmResolve = resolve;
       });
-      stateStore.put(JSON.parse(JSON.stringify(albums)), "albums");
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error);
-    }).catch((error) => {
-      console.error("PIXORA could not save the library:", error);
-      showToast("Your latest change could not be saved locally.");
-    });
-  }
-
-  async function restoreLibrary() {
-    try {
-      database = await openLibraryDatabase();
-      const restored = await new Promise((resolve, reject) => {
-        const transaction = database.transaction(["photos", "state"], "readonly");
-        const photoStore = transaction.objectStore("photos");
-        const stateStore = transaction.objectStore("state");
-        const photoRequest = photoStore.getAll();
-        const albumRequest = stateStore.get("albums");
-        transaction.oncomplete = () => resolve({
-          photos: photoRequest.result || [],
-          albums: albumRequest.result || []
-        });
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
-      });
-
-      restored.photos
-        .sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0))
-        .forEach((photo) => {
-          if (!photo.blob) return;
-          photos.push({
-            id: photo.id,
-            name: photo.name,
-            blob: photo.blob,
-            url: URL.createObjectURL(photo.blob),
-            favorite: Boolean(photo.favorite),
-            addedAt: photo.addedAt || 0
+    },
+    navigate(page, { keepAlbum = false } = {}) {
+      const target = document.getElementById(`page-${page}`);
+      if (!target) return;
+      if (page === "gallery" && !keepAlbum) app.state.activeAlbumId = null;
+      if (page !== "gallery") app.state.activeAlbumId = null;
+      if (page === "trash") app.state.selected.clear();
+      app.state.page = page;
+      document.querySelectorAll(".page-section").forEach((section) => section.classList.toggle("active", section === target));
+      document.querySelectorAll("[data-page]").forEach((button) => button.classList.toggle("active", button.dataset.page === page));
+      document.getElementById("page-title").textContent = target.dataset.title;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      app.gallery.render();
+    },
+    async loadLibrary() {
+      try {
+        await window.PixoraStorage.open();
+        const [records, storedAlbums] = await Promise.all([
+          window.PixoraStorage.getPhotos(),
+          window.PixoraStorage.getAlbums()
+        ]);
+        const albumIds = new Map();
+        storedAlbums.forEach((album) => {
+          (album.photoIds || []).forEach((id) => {
+            if (!albumIds.has(id)) albumIds.set(id, []);
+            albumIds.get(id).push(album.id);
           });
         });
-      restored.albums.forEach((album) => {
-        albums.push(album);
-      });
-      renderPhotos();
-      renderAlbums();
-      if (photos.length) showToast("Your saved photo library is ready.");
-    } catch (error) {
-      console.error("PIXORA could not restore the library:", error);
-    } finally {
-      isRestoring = false;
+        app.state.albums = storedAlbums.map((album) => ({
+          ...album,
+          photoIds: Array.isArray(album.photoIds) ? album.photoIds : [],
+          createdAt: album.createdAt || Date.now(),
+          coverPhotoId: album.coverPhotoId || null
+        }));
+        const validRecords = records.filter((record) => record.blob instanceof Blob);
+        if (validRecords.length !== records.length) {
+          console.error("PIXORA skipped photo records without stored image data.");
+          app.showToast("Some saved photo records are incomplete and were skipped.");
+        }
+        app.state.photos = validRecords.map((record) => ({
+          ...record,
+          type: record.type || record.blob?.type || "application/octet-stream",
+          size: record.size || record.blob?.size || 0,
+          importedAt: record.importedAt || record.addedAt || Date.now(),
+          lastModified: record.lastModified || 0,
+          albumIds: [...new Set([...(record.albumIds || []), ...(albumIds.get(record.id) || [])])],
+          favorite: Boolean(record.favorite),
+          url: URL.createObjectURL(record.blob)
+        }));
+        app.gallery.render();
+        if (app.state.photos.length) app.showToast("Your offline photo library is ready.");
+      } catch (error) {
+        app.showError(error, "Could not open the offline photo library.");
+      }
     }
+  };
+
+  app.gallery = window.PixoraGallery;
+
+  function navigateFromButton(button) {
+    app.navigate(button.dataset.page);
   }
 
-  const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"></use></svg>`;
-  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  })[character]);
-
-  function showToast(message) {
-    const toast = document.createElement("div");
-    toast.className = "toast";
-    toast.textContent = message;
-    elements.toastRegion.append(toast);
-    window.setTimeout(() => toast.remove(), 3200);
+  function updateSelection(id) {
+    if (app.state.selected.has(id)) app.state.selected.delete(id);
+    else app.state.selected.add(id);
+    app.gallery.renderPhotos();
   }
 
-  function updateStats() {
-    document.getElementById("stat-photos").textContent = photos.length;
-    document.getElementById("stat-albums").textContent = albums.length;
-    document.getElementById("stat-favorites").textContent = photos.filter((photo) => photo.favorite).length;
-    document.getElementById("gallery-nav-count").textContent = photos.length;
-  }
-
-  function photoCard(photo) {
-    return `<article class="photo-card" data-photo-card="${photo.id}">
-      <img src="${photo.url}" alt="${escapeHtml(photo.name)}" loading="lazy">
-      <span class="photo-card-name">${escapeHtml(photo.name)}</span>
-      <div class="photo-card-tools">
-        <button class="photo-tool" data-assign-photo="${photo.id}" aria-label="Add ${escapeHtml(photo.name)} to an album">${icon("album")}</button>
-        <button class="photo-tool ${photo.favorite ? "is-favorite" : ""}" data-toggle-favorite="${photo.id}" aria-label="${photo.favorite ? "Remove from" : "Add to"} favorites">${icon("heart")}</button>
-      </div>
-    </article>`;
-  }
-
-  function renderPhotos() {
-    const query = elements.search?.value.trim().toLocaleLowerCase() || "";
-    const activeAlbum = albums.find((album) => album.id === activeAlbumId);
-    const galleryPhotos = activeAlbum
-      ? photos.filter((photo) => activeAlbum.photoIds.includes(photo.id))
-      : photos;
-    const recentPhotos = [...photos].reverse().slice(0, 4);
-    const matchingPhotos = galleryPhotos.filter((photo) => photo.name.toLocaleLowerCase().includes(query));
-    const favorites = photos.filter((photo) => photo.favorite);
-
-    document.getElementById("recent-grid").innerHTML = recentPhotos.map(photoCard).join("");
-    document.getElementById("recent-empty").hidden = photos.length > 0;
-    document.getElementById("gallery-grid").innerHTML = matchingPhotos.map(photoCard).join("");
-    document.getElementById("gallery-result-count").textContent = `${matchingPhotos.length} ${matchingPhotos.length === 1 ? "photo" : "photos"}`;
-    document.getElementById("gallery-empty").hidden = galleryPhotos.length > 0 || Boolean(query);
-    document.getElementById("search-empty").hidden = !query || matchingPhotos.length > 0;
-    document.getElementById("gallery-empty-title").textContent = activeAlbum ? "This album is waiting for photos" : "No photos just yet";
-    document.getElementById("gallery-empty-copy").textContent = activeAlbum ? `Add photos to “${activeAlbum.name}” from the gallery.` : "Your gallery is ready when you are.";
-    document.getElementById("clear-album-filter").hidden = !activeAlbum;
-    document.getElementById("favorites-grid").innerHTML = favorites.map(photoCard).join("");
-    document.getElementById("favorites-empty").hidden = favorites.length > 0;
-    updateStats();
-  }
-
-  function renderAlbums() {
-    const grid = document.getElementById("album-grid");
-    grid.innerHTML = albums.map((album) => {
-      const coverPhotos = album.photoIds.map((id) => photos.find((photo) => photo.id === id)).filter(Boolean).slice(0, 2);
-      const cover = coverPhotos.length
-        ? coverPhotos.map((photo) => `<img src="${photo.url}" alt="" loading="lazy">`).join("")
-        : `<div class="album-cover-empty">${icon("album")}</div>`;
-      return `<article class="album-card" data-open-album="${album.id}">
-        <button class="album-delete" data-delete-album="${album.id}" aria-label="Delete ${escapeHtml(album.name)}">${icon("trash")}</button>
-        <div class="album-cover">${cover}</div><h3>${escapeHtml(album.name)}</h3>
-        <p>${album.photoIds.length} ${album.photoIds.length === 1 ? "photo" : "photos"}</p>
-      </article>`;
-    }).join("");
-    elements.assignAlbum.innerHTML = albums.map((album) =>
-      `<option value="${album.id}">${escapeHtml(album.name)}</option>`
-    ).join("");
-    document.getElementById("albums-empty").hidden = albums.length > 0;
-    updateStats();
-  }
-
-  function navigate(page, keepAlbum = false) {
-    const target = document.getElementById(`page-${page}`);
-    if (!target) return;
-    if (page === "gallery" && !keepAlbum) activeAlbumId = null;
-    document.querySelectorAll(".page-section").forEach((section) => section.classList.toggle("active", section === target));
-    document.querySelectorAll("[data-page]").forEach((button) => button.classList.toggle("active", button.dataset.page === page));
-    document.getElementById("page-title").textContent = target.dataset.title;
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    if (page === "gallery" && elements.search) elements.search.focus({ preventScroll: true });
-    if (page === "gallery") renderPhotos();
-  }
-
-  function addFiles(fileList) {
-    const files = Array.from(fileList || []);
-    const imageFiles = files.filter((file) => file.type.startsWith("image/"));
-    if (files.length && !imageFiles.length) {
-      showToast("Choose image files to add them to your gallery.");
+  function openAssignDialog(ids) {
+    const activeAlbums = app.state.albums;
+    if (!activeAlbums.length) {
+      app.showToast("Create an album first, then organize your photos.");
       return;
     }
-    imageFiles.forEach((file) => {
-      photos.push({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-        name: file.name,
-        blob: file,
-        url: URL.createObjectURL(file),
-        favorite: false,
-        addedAt: Date.now()
-      });
-    });
-    if (imageFiles.length) {
-      renderPhotos();
-      renderAlbums();
-      persistLibrary();
-      showToast(`${imageFiles.length} ${imageFiles.length === 1 ? "photo added" : "photos added"} and saved offline.`);
+    app.state.pendingAlbumPhotoIds = [...new Set(ids)];
+    document.getElementById("assign-dialog").showModal();
+  }
+
+  async function importFiles(fileList) {
+    const files = Array.from(fileList || []);
+    await app.ready;
+    const input = document.getElementById("photo-input");
+    const status = document.getElementById("upload-status");
+    const progress = document.getElementById("upload-progress");
+    const message = document.getElementById("upload-message");
+    const allowed = /\.(jpe?g|png|webp)$/i;
+    const supported = files.filter((file) => allowed.test(file.name) || ["image/jpeg", "image/png", "image/webp"].includes(file.type));
+    const rejected = files.length - supported.length;
+    if (rejected) app.showToast(`${rejected} file${rejected === 1 ? " was" : "s were"} skipped. Choose JPG, JPEG, PNG, or WEBP photos.`);
+    if (!supported.length) {
+      input.value = "";
+      return;
     }
-    elements.fileInput.value = "";
+
+    status.hidden = false;
+    progress.max = supported.length;
+    progress.value = 0;
+    const signatures = new Set(app.state.photos.map((photo) => photo.fingerprint).filter(Boolean));
+    let imported = 0;
+    let skipped = 0;
+    let failed = 0;
+    for (let index = 0; index < supported.length; index += 1) {
+      const file = supported[index];
+      const extension = file.name.split(".").pop().toLocaleLowerCase();
+      const extensionType = ({
+        jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp"
+      })[extension];
+      const normalizedType = ["image/jpeg", "image/png", "image/webp"].includes(file.type)
+        ? file.type
+        : extensionType || file.type;
+      message.textContent = `Processing ${index + 1} of ${supported.length}: ${file.name}`;
+      const fingerprint = `${file.name}\u0000${file.size}\u0000${file.lastModified}`;
+      try {
+        if (signatures.has(fingerprint)) {
+          skipped += 1;
+          progress.value = index + 1;
+          continue;
+        }
+        let width = 0;
+        let height = 0;
+        if ("createImageBitmap" in window) {
+          try {
+            const bitmap = await createImageBitmap(file);
+            width = bitmap.width;
+            height = bitmap.height;
+            bitmap.close();
+          } catch {
+            // Some supported image formats do not expose dimensions on every browser.
+          }
+        }
+        const record = {
+          id: app.createId(),
+          name: file.name,
+          size: file.size,
+          type: normalizedType,
+          lastModified: file.lastModified,
+          importedAt: Date.now(),
+          width,
+          height,
+          fingerprint,
+          blob: file,
+          favorite: false,
+          albumIds: [],
+          trashedAt: null
+        };
+        await window.PixoraStorage.savePhoto(record);
+        record.url = URL.createObjectURL(record.blob);
+        app.state.photos.push(record);
+        signatures.add(fingerprint);
+        imported += 1;
+      } catch (error) {
+        failed += 1;
+        app.showError(error, `Could not save ${file.name}.`);
+      } finally {
+        progress.value = index + 1;
+      }
+      app.gallery.renderPhotos();
+    }
+    status.hidden = true;
+    input.value = "";
+    if (imported || skipped) {
+      const suffix = skipped ? ` ${skipped} duplicate${skipped === 1 ? " was" : "s were"} skipped.` : "";
+      app.showToast(`${imported} photo${imported === 1 ? "" : "s"} saved on this device.${suffix}`);
+    } else if (!failed) {
+      app.showToast("No new photos were added.");
+    }
   }
 
-  function toggleFavorite(id) {
-    const photo = photos.find((entry) => entry.id === id);
-    if (!photo) return;
-    photo.favorite = !photo.favorite;
-    renderPhotos();
-    persistLibrary();
-    if (activePhotoId === id) updateDialogFavorite(photo);
-  }
+  document.addEventListener("click", async (event) => {
+    const target = event.target instanceof Element ? event.target.closest("button") || event.target : null;
+    if (!target) return;
 
-  function updateDialogFavorite(photo) {
-    const button = document.getElementById("dialog-favorite");
-    button.classList.toggle("is-favorite", photo.favorite);
-    button.setAttribute("aria-label", photo.favorite ? "Remove from favorites" : "Add to favorites");
-  }
-
-  function openPhoto(id) {
-    const photo = photos.find((entry) => entry.id === id);
-    if (!photo) return;
-    activePhotoId = photo.id;
-    document.getElementById("photo-dialog-image").src = photo.url;
-    document.getElementById("photo-dialog-image").alt = photo.name;
-    document.getElementById("photo-dialog-title").textContent = photo.name;
-    updateDialogFavorite(photo);
-    elements.photoDialog.showModal();
-  }
-
-  document.addEventListener("click", (event) => {
-    const pageButton = event.target.closest("[data-page]");
+    const pageButton = target.closest("[data-page]");
     if (pageButton) {
       event.preventDefault();
-      navigate(pageButton.dataset.page);
+      navigateFromButton(pageButton);
       return;
     }
-    const action = event.target.closest("[data-action]")?.dataset.action;
-    if (action === "add-photos") elements.fileInput.click();
-    if (action === "create-album") {
-      elements.albumForm.reset();
-      elements.albumDialog.showModal();
-      window.setTimeout(() => elements.albumName.focus(), 0);
-    }
-    if (event.target.closest("[data-close-dialog]")) elements.albumDialog.close();
-    const favoriteButton = event.target.closest("[data-toggle-favorite]");
-    if (favoriteButton) {
+
+    const photoAction = target.closest("[data-photo-action]");
+    if (photoAction) {
       event.stopPropagation();
-      toggleFavorite(favoriteButton.dataset.toggleFavorite);
-      return;
-    }
-    const assignButton = event.target.closest("[data-assign-photo]");
-    if (assignButton) {
-      event.stopPropagation();
-      if (!albums.length) {
-        showToast("Create an album first, then add photos to it.");
-        return;
+      const { photoId, albumId } = photoAction.dataset;
+      if (photoAction.dataset.photoAction === "favorite") await window.PixoraFavorites.toggle(photoId);
+      if (photoAction.dataset.photoAction === "select") updateSelection(photoId);
+      if (photoAction.dataset.photoAction === "download") window.PixoraPhotoActions.download(photoId);
+      if (photoAction.dataset.photoAction === "share") await window.PixoraPhotoActions.share(photoId);
+      if (photoAction.dataset.photoAction === "info") window.PixoraPhotoActions.open(photoId, true);
+      if (photoAction.dataset.photoAction === "assign") openAssignDialog([photoId]);
+      if (photoAction.dataset.photoAction === "trash") {
+        if (await app.confirm("Move to Trash?", "You can restore this photo from Trash until it is permanently deleted.", "Move to Trash")) await window.PixoraTrash.move(photoId);
       }
-      elements.assignForm.dataset.photoId = assignButton.dataset.assignPhoto;
-      elements.assignDialog.showModal();
+      if (photoAction.dataset.photoAction === "restore") await window.PixoraTrash.restore(photoId);
+      if (photoAction.dataset.photoAction === "permanent-delete") await window.PixoraTrash.permanentlyDelete([photoId]);
+      if (photoAction.dataset.photoAction === "remove-from-album") await window.PixoraAlbums.removePhotos(albumId, [photoId]);
       return;
     }
-    const deleteButton = event.target.closest("[data-delete-album]");
-    if (deleteButton) {
+
+    const albumAction = target.closest("[data-album-action]");
+    if (albumAction) {
       event.stopPropagation();
-      const index = albums.findIndex((album) => album.id === deleteButton.dataset.deleteAlbum);
-      if (index >= 0) {
-        const [removed] = albums.splice(index, 1);
-        renderAlbums();
-        persistLibrary();
-        showToast(`“${removed.name}” album deleted.`);
+      if (albumAction.dataset.albumAction === "rename") window.PixoraAlbums.openRename(albumAction.dataset.albumId);
+      if (albumAction.dataset.albumAction === "delete") await window.PixoraAlbums.remove(albumAction.dataset.albumId);
+      return;
+    }
+
+    if (target.closest("[data-action='add-photos']")) {
+      document.getElementById("photo-input").click();
+      return;
+    }
+    if (target.closest("[data-action='create-album']")) {
+      window.PixoraAlbums.openCreate();
+      return;
+    }
+    if (target.closest("[data-close-dialog]")) {
+      target.closest("dialog")?.close();
+      return;
+    }
+    if (target.id === "clear-search") {
+      document.getElementById("photo-search").value = "";
+      app.state.query = "";
+      app.state.visibleLimit = 72;
+      app.gallery.renderPhotos();
+      return;
+    }
+    if (target.id === "clear-album-filter") {
+      app.state.activeAlbumId = null;
+      app.state.albumFilter = "";
+      document.getElementById("filter-album").value = "";
+      app.gallery.renderPhotos();
+      return;
+    }
+    if (target.id === "load-more") {
+      app.state.visibleLimit += 72;
+      app.gallery.renderPhotos();
+      return;
+    }
+    if (target.id === "select-all-visible") {
+      app.gallery.visibleIds().forEach((id) => app.state.selected.add(id));
+      app.gallery.renderPhotos();
+      return;
+    }
+    if (target.id === "clear-selection") {
+      app.state.selected.clear();
+      app.gallery.renderPhotos();
+      return;
+    }
+    if (target.id === "bulk-favorite") {
+      await window.PixoraFavorites.setMany([...app.state.selected], true);
+      app.state.selected.clear();
+      app.gallery.renderPhotos();
+      return;
+    }
+    if (target.id === "bulk-album") {
+      openAssignDialog([...app.state.selected]);
+      return;
+    }
+    if (target.id === "bulk-download") {
+      [...app.state.selected].forEach((id) => window.PixoraPhotoActions.download(id));
+      return;
+    }
+    if (target.id === "bulk-trash") {
+      const ids = [...app.state.selected];
+      if (await app.confirm("Move selected to Trash?", `Move ${ids.length} selected photos to Trash? You can restore them later.`, "Move to Trash")) {
+        for (const id of ids) await window.PixoraTrash.move(id);
+        app.state.selected.clear();
+        app.gallery.render();
       }
       return;
     }
-    const albumCard = event.target.closest("[data-open-album]");
+    if (target.id === "empty-trash") {
+      await window.PixoraTrash.clear();
+      return;
+    }
+    if (target.id === "photo-download") {
+      window.PixoraPhotoActions.download(app.state.activePhotoId);
+      return;
+    }
+    if (target.id === "photo-share") {
+      await window.PixoraPhotoActions.share(app.state.activePhotoId);
+      return;
+    }
+    if (target.id === "photo-details-toggle") {
+      const details = document.getElementById("photo-details");
+      details.hidden = !details.hidden;
+      return;
+    }
+    if (target.id === "photo-trash") {
+      const id = app.state.activePhotoId;
+      if (id && await app.confirm("Move to Trash?", "You can restore this photo from Trash until it is permanently deleted.", "Move to Trash")) {
+        await window.PixoraTrash.move(id);
+        document.getElementById("photo-dialog").close();
+      }
+      return;
+    }
+    if (target.id === "photo-add-album") {
+      openAssignDialog([app.state.activePhotoId]);
+      return;
+    }
+    if (target.id === "confirm-accept") {
+      app.confirmResolve?.(true);
+      app.confirmResolve = null;
+      document.getElementById("confirm-dialog").close();
+      return;
+    }
+    if (target.id === "confirm-cancel") {
+      app.confirmResolve?.(false);
+      app.confirmResolve = null;
+      document.getElementById("confirm-dialog").close();
+      return;
+    }
+    if (target.closest("#notifications-button")) {
+      app.showToast("You're all caught up. Enjoy your photo space.");
+      return;
+    }
+    if (target.closest("#profile-button")) {
+      app.showToast("Your photos are saved privately on this device.");
+      return;
+    }
+
+    const albumCard = target.closest("[data-open-album]");
     if (albumCard) {
-      const album = albums.find((entry) => entry.id === albumCard.dataset.openAlbum);
-      if (album) {
-        activeAlbumId = album.id;
-        navigate("gallery", true);
-      }
+      app.state.activeAlbumId = albumCard.dataset.openAlbum;
+      app.navigate("gallery", { keepAlbum: true });
       return;
     }
-    const photoCardElement = event.target.closest("[data-photo-card]");
-    if (photoCardElement) openPhoto(photoCardElement.dataset.photoCard);
-    if (event.target.closest("#notifications-button")) showToast("You're all caught up. Enjoy your photo space.");
-    if (event.target.closest("#profile-button")) showToast("Welcome to your personal PIXORA space.");
+    const photoCard = target.closest("[data-photo-card]");
+    if (photoCard) window.PixoraPhotoActions.open(photoCard.dataset.photoCard);
   });
 
-  elements.fileInput.addEventListener("change", (event) => addFiles(event.target.files));
-  elements.albumForm.addEventListener("submit", (event) => {
+  document.addEventListener("keydown", (event) => {
+    if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-photo-card]")) {
+      event.preventDefault();
+      window.PixoraPhotoActions.open(event.target.dataset.photoCard);
+    }
+  });
+
+  document.getElementById("photo-input").addEventListener("change", (event) => importFiles(event.target.files));
+  document.getElementById("album-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    const name = elements.albumName.value.trim();
-    if (!name) return;
-    if (albums.some((album) => album.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-      showToast("An album with that name already exists.");
-      elements.albumName.focus();
-      return;
-    }
-    albums.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name, photoIds: [] });
-    elements.albumDialog.close();
-    renderAlbums();
-    persistLibrary();
-    navigate("albums");
-    showToast(`“${name}” album created.`);
+    window.PixoraAlbums.save();
   });
-  elements.assignForm.addEventListener("submit", (event) => {
+  document.getElementById("assign-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    const album = albums.find((entry) => entry.id === elements.assignAlbum.value);
-    const photoId = elements.assignForm.dataset.photoId;
-    if (!album || !photos.some((photo) => photo.id === photoId)) {
-      elements.assignDialog.close();
-      showToast("That photo or album is no longer available.");
+    const albumId = document.getElementById("assign-album").value;
+    const saved = await window.PixoraAlbums.assign(app.state.pendingAlbumPhotoIds, albumId);
+    if (saved) {
+      document.getElementById("assign-dialog").close();
+      app.state.selected.clear();
+      app.state.pendingAlbumPhotoIds = [];
+      app.gallery.render();
+    }
+  });
+  document.getElementById("photo-search").addEventListener("input", (event) => {
+    app.state.query = event.target.value;
+    app.state.visibleLimit = 72;
+    app.gallery.renderPhotos();
+  });
+  document.getElementById("sort-photos").addEventListener("change", (event) => {
+    app.state.sort = event.target.value;
+    app.gallery.renderPhotos();
+  });
+  document.getElementById("filter-album").addEventListener("change", (event) => {
+    app.state.activeAlbumId = null;
+    app.state.albumFilter = event.target.value;
+    app.gallery.renderPhotos();
+  });
+  document.getElementById("filter-favorites").addEventListener("change", (event) => {
+    app.state.favoritesOnly = event.target.value === "favorites";
+    app.gallery.renderPhotos();
+  });
+  document.getElementById("dialog-favorite").addEventListener("click", async () => {
+    if (app.state.activePhotoId) await window.PixoraFavorites.toggle(app.state.activePhotoId);
+  });
+  document.getElementById("clear-library").addEventListener("click", async () => {
+    if (!app.state.photos.length && !app.state.albums.length) {
+      app.showToast("Your photo library is already clear.");
       return;
     }
-    if (!album.photoIds.includes(photoId)) album.photoIds.push(photoId);
-    elements.assignDialog.close();
-    renderAlbums();
-    persistLibrary();
-    showToast(`Added to “${album.name}”.`);
-  });
-  elements.search?.addEventListener("input", renderPhotos);
-  document.getElementById("clear-album-filter").addEventListener("click", () => {
-    activeAlbumId = null;
-    renderPhotos();
-  });
-  document.getElementById("dialog-favorite").addEventListener("click", () => {
-    if (activePhotoId) toggleFavorite(activePhotoId);
-  });
-  document.getElementById("clear-session").addEventListener("click", () => {
-    if (!photos.length && !albums.length) {
-      showToast("Your photo library is already clear.");
-      return;
+    if (!await app.confirm("Clear photo library?", "Permanently remove every saved photo, album, and favorite from this browser?", "Clear library")) return;
+    try {
+      await window.PixoraStorage.clearLibrary();
+      app.state.photos.forEach((photo) => URL.revokeObjectURL(photo.url));
+      app.state.photos = [];
+      app.state.albums = [];
+      app.state.selected.clear();
+      app.gallery.render();
+      app.navigate("home");
+      app.showToast("The local photo library has been cleared.");
+    } catch (error) {
+      app.showError(error, "Could not clear the library.");
     }
-    if (!window.confirm("Clear all photos, favorites, and albums saved in this browser? This cannot be undone.")) return;
-    photos.forEach((photo) => URL.revokeObjectURL(photo.url));
-    photos.length = 0;
-    albums.length = 0;
-    persistLibrary();
-    renderPhotos();
-    renderAlbums();
-    navigate("home");
-    showToast("Your saved photo library has been cleared.");
   });
-  elements.photoDialog.addEventListener("close", () => {
+  document.getElementById("photo-dialog").addEventListener("close", () => {
     document.getElementById("photo-dialog-image").removeAttribute("src");
-    activePhotoId = null;
+    app.state.activePhotoId = null;
   });
-
-  window.setTimeout(() => elements.splash.classList.add("is-hidden"), 1250);
-  renderPhotos();
-  renderAlbums();
-  restoreLibrary();
-
+  document.getElementById("confirm-dialog").addEventListener("close", () => {
+    if (app.confirmResolve) {
+      app.confirmResolve(false);
+      app.confirmResolve = null;
+    }
+  });
+  window.setTimeout(() => document.getElementById("splash").classList.add("is-hidden"), 1250);
+  app.gallery.render();
+  app.ready = app.loadLibrary();
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js").catch((error) => {
-        console.error("PIXORA offline shell registration failed:", error);
-      });
+      navigator.serviceWorker.register("./service-worker.js").catch((error) => app.showError(error, "Offline mode could not be enabled."));
     });
   }
 })();

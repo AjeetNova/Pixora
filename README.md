@@ -6,8 +6,9 @@
 
 - Premium dark interface with a custom camera-inspired violet logo, animated splash screen, and responsive mobile navigation.
 - Add multiple images from your device; image previews, favorites, and albums update immediately.
-- Search the gallery, preview photos, create/delete albums, and clear the current session.
-- **Phase 2:** selected images are stored as blobs in IndexedDB along with favorites and album assignments. The library survives page refreshes and remains on this device, with no server upload.
+- Search by photo name, file metadata, or album; sort and filter saved photos; browse recently imported photos.
+- **Phase 2:** JPG, JPEG, PNG, and WEBP originals are stored in IndexedDB on this device, with upload progress, preview, download, share, and photo details.
+- **Phase 3:** persistent favorites, albums with custom covers, multi-select actions, and a recoverable Trash with permanent-delete controls.
 - PWA-ready manifest and service worker cache the application shell for offline access after the first successful visit.
 - No framework or build step required.
 
@@ -33,9 +34,17 @@ The site uses relative asset paths and can be served from a repository subpath. 
 ## Project files
 
 ```text
-index.html          # Complete app homepage (HTML, CSS, and JavaScript inline)
-style.css           # Standalone stylesheet backup
-script.js           # Standalone JavaScript backup
+index.html
+style.css
+script.js
+js/
+  storage.js
+  gallery.js
+  photo-actions.js
+  favorites.js
+  albums.js
+  search.js
+  trash.js
 manifest.webmanifest
 service-worker.js
 assets/
@@ -44,4 +53,4 @@ assets/
 
 ## Storage
 
-The IndexedDB database `pixora-library` stores photos in the `photos` object store and albums/favorites in the `state` object store. Browser data can be cleared through PIXORA Settings or the browser's site-data controls.
+The IndexedDB database `pixora-library` stores original photo blobs and metadata in `photos`, and album records in `albums`. A database upgrade migrates the earlier PIXORA Phase 2 album data from the legacy `state` store. Browser data can be cleared through PIXORA Settings or the browser's site-data controls. Deleting a photo moves it to Trash first; permanent deletion is a separate confirmed action.
