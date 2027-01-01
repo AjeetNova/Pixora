@@ -2,8 +2,6 @@ const CACHE_NAME = "pixora-shell-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./style.css",
-  "./script.js",
   "./manifest.webmanifest",
   "./assets/logo.svg"
 ];

@@ -33,9 +33,9 @@ The site uses relative asset paths and can be served from a repository subpath. 
 ## Project files
 
 ```text
-index.html
-style.css
-script.js
+index.html          # Complete app homepage (HTML, CSS, and JavaScript inline)
+style.css           # Standalone stylesheet backup
+script.js           # Standalone JavaScript backup
 manifest.webmanifest
 service-worker.js
 assets/
