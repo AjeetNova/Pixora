@@ -10,6 +10,7 @@
     app.gallery.renderPhotos();
     try {
       await window.PixoraStorage.updatePhoto(id, { favorite: photo.favorite });
+      window.PixoraSync?.enqueueMetadataUpdate?.(photo);
       if (app.state.activePhotoId === id) {
         document.getElementById("dialog-favorite").classList.toggle("is-favorite", photo.favorite);
         window.PixoraPhotoActions.updateDetails(photo);
@@ -29,6 +30,7 @@
     app.gallery.renderPhotos();
     try {
       await window.PixoraStorage.updatePhotos(photos.map((photo) => photo.id), { favorite: value });
+      photos.forEach((photo) => window.PixoraSync?.enqueueMetadataUpdate?.(photo));
     } catch (error) {
       photos.forEach((photo, index) => { photo.favorite = previous[index]; });
       app.gallery.renderPhotos();

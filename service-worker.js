@@ -1,9 +1,14 @@
-const CACHE_NAME = "pixora-shell-v7";
+const CACHE_NAME = "pixora-shell-v8";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./style.css",
   "./script.js",
+  "./js/firebase.js",
+  "./js/auth.js",
+  "./js/cloud-storage.js",
+  "./js/sync-manager.js",
+  "./js/cloud-gallery.js",
   "./js/storage.js",
   "./js/gallery.js",
   "./js/photo-actions.js",

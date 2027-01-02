@@ -4,6 +4,19 @@
   const icon = (name) => window.Pixora.icon(name);
   const escape = (value) => window.Pixora.escapeHtml(value);
 
+  function cloudBadge(photo) {
+    if (!photo.cloudStatus || photo.cloudStatus === "local") return "";
+    const labels = {
+      synced: "Backed up",
+      pending: "Pending",
+      uploading: "Uploading…",
+      failed: "Sync failed"
+    };
+    const label = labels[photo.cloudStatus];
+    if (!label) return "";
+    return `<span class="photo-cloud-pill is-${escape(photo.cloudStatus)}" title="${escape(photo.cloudError || label)}">${label}</span>`;
+  }
+
   function photoCard(photo, options = {}) {
     const app = window.Pixora;
     const selected = app.state.selected.has(photo.id);
@@ -16,21 +29,29 @@
          ${inAlbum ? `<button class="photo-tool" data-photo-action="remove-from-album" data-photo-id="${escape(photo.id)}" data-album-id="${escape(inAlbum)}" aria-label="Remove from album">${icon("close")}</button>` : `<button class="photo-tool" data-photo-action="trash" data-photo-id="${escape(photo.id)}" aria-label="Move to Trash">${icon("trash")}</button>`}`;
     return `<article class="photo-card ${selected ? "is-selected" : ""}" data-photo-card="${escape(photo.id)}" tabindex="0" aria-label="View ${escape(photo.name)}">
       <img src="${photo.url}" alt="${escape(photo.name)}" loading="lazy" decoding="async">
+      ${options.trash ? "" : cloudBadge(photo)}
       <span class="photo-card-name">${escape(photo.name)}</span>
       <div class="photo-card-tools">${actions}</div>
     </article>`;
   }
 
+  function scopedPhotos() {
+    const app = window.Pixora;
+    const uid = window.PixoraAuth?.getUser?.()?.uid || app.state.user?.uid || null;
+    return app.state.photos.filter((photo) => !photo.uid || (uid && photo.uid === uid));
+  }
+
   function renderPhotos() {
     const app = window.Pixora;
     const state = app.state;
-    const pagePhotos = state.photos.filter((photo) => !photo.trashedAt);
+    const userPhotos = scopedPhotos();
+    const pagePhotos = userPhotos.filter((photo) => !photo.trashedAt);
     const filterState = { ...state, favoritesOnly: state.page === "favorites" || state.favoritesOnly };
     const visible = window.PixoraSearch.filterPhotos(pagePhotos, state.albums, filterState);
     const page = state.page;
     const recent = [...pagePhotos].sort((a, b) => b.importedAt - a.importedAt).slice(0, 4);
     const favorites = window.PixoraSearch.filterPhotos(pagePhotos, state.albums, { ...state, favoritesOnly: true });
-    const trashed = state.photos.filter((photo) => photo.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt);
+    const trashed = userPhotos.filter((photo) => photo.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt);
     const galleryPagePhotos = visible.slice(0, state.visibleLimit);
     const favoritePagePhotos = favorites.slice(0, state.visibleLimit);
     const trashPagePhotos = trashed.slice(0, state.visibleLimit);
@@ -67,6 +88,7 @@
     document.getElementById("selection-count").textContent = `${state.selected.size} selected`;
     document.getElementById("clear-search").hidden = !state.query;
     app.updateStats();
+    window.PixoraCloudGallery?.updateDashboard?.();
 
     if (page === "favorites" && !favorites.length) document.getElementById("favorites-empty").hidden = false;
   }

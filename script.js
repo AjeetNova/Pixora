@@ -14,7 +14,9 @@
       query: "",
       visibleLimit: 72,
       activePhotoId: null,
-      pendingAlbumPhotoIds: []
+      activeCloudPhoto: null,
+      pendingAlbumPhotoIds: [],
+      user: null
     },
     icon(name) {
       return `<svg aria-hidden="true"><use href="#i-${name}"></use></svg>`;
@@ -43,7 +45,8 @@
       }
     },
     updateStats() {
-      const active = app.state.photos.filter((photo) => !photo.trashedAt);
+      const uid = window.PixoraAuth?.getUser?.()?.uid || app.state.user?.uid || null;
+      const active = app.state.photos.filter((photo) => !photo.trashedAt && (!photo.uid || (uid && photo.uid === uid)));
       document.getElementById("stat-photos").textContent = active.length;
       document.getElementById("stat-albums").textContent = app.state.albums.length;
       document.getElementById("stat-favorites").textContent = active.filter((photo) => photo.favorite).length;
@@ -188,26 +191,33 @@
             // Some supported image formats do not expose dimensions on every browser.
           }
         }
+        const currentUser = window.PixoraAuth?.getUser?.();
         const record = {
           id: app.createId(),
+          uid: currentUser?.uid || null,
           name: file.name,
           size: file.size,
           type: normalizedType,
           lastModified: file.lastModified,
           importedAt: Date.now(),
+          updatedAt: Date.now(),
           width,
           height,
           fingerprint,
           blob: file,
           favorite: false,
           albumIds: [],
-          trashedAt: null
+          trashedAt: null,
+          cloudStatus: currentUser ? "pending" : "local"
         };
         await window.PixoraStorage.savePhoto(record);
         record.url = URL.createObjectURL(record.blob);
         app.state.photos.push(record);
         signatures.add(fingerprint);
         imported += 1;
+        if (currentUser) {
+          await window.PixoraSync?.enqueuePhotoUpload?.(record);
+        }
       } catch (error) {
         failed += 1;
         app.showError(error, `Could not save ${file.name}.`);
@@ -221,6 +231,9 @@
     if (imported || skipped) {
       const suffix = skipped ? ` ${skipped} duplicate${skipped === 1 ? " was" : "s were"} skipped.` : "";
       app.showToast(`${imported} photo${imported === 1 ? "" : "s"} saved on this device.${suffix}`);
+      if (imported && window.PixoraAuth?.getUser?.() && window.PixoraSync?.isOnline?.()) {
+        window.PixoraSync.syncNow({ silent: true });
+      }
     } else if (!failed) {
       app.showToast("No new photos were added.");
     }
@@ -373,8 +386,64 @@
       app.showToast("You're all caught up. Enjoy your photo space.");
       return;
     }
-    if (target.closest("#profile-button")) {
-      app.showToast("Your photos are saved privately on this device.");
+    if (target.closest("#profile-button") || target.closest("#sidebar-user") || target.id === "settings-account-btn") {
+      window.PixoraAuth?.openAuthModal?.();
+      return;
+    }
+    if (target.id === "cloud-signin-btn") {
+      window.PixoraAuth?.openAuthModal?.("signin");
+      return;
+    }
+    if (target.id === "cloud-signup-btn") {
+      window.PixoraAuth?.openAuthModal?.("signup");
+      return;
+    }
+    if (target.id === "cloud-configure-btn" || target.id === "settings-firebase-config-btn") {
+      window.PixoraAuth?.openConfigModal?.();
+      return;
+    }
+    if (target.id === "sync-now-btn") {
+      await window.PixoraSync?.syncNow?.({ silent: false });
+      return;
+    }
+    if (target.id === "cloud-upload-local-btn") {
+      await window.PixoraCloudGallery?.uploadLocalToCloud?.();
+      return;
+    }
+    if (target.id === "cloud-retry-failed-btn") {
+      await window.PixoraSync?.retryFailedUploads?.();
+      return;
+    }
+    if (target.id === "bulk-cloud-upload") {
+      const user = window.PixoraAuth?.getUser?.();
+      if (!user) {
+        window.PixoraAuth?.openAuthModal?.("signin");
+        return;
+      }
+      const selectedPhotos = [...app.state.selected]
+        .map((id) => app.state.photos.find((p) => p.id === id))
+        .filter(Boolean);
+      for (const photo of selectedPhotos) {
+        await window.PixoraSync?.enqueuePhotoUpload?.(photo);
+      }
+      app.state.selected.clear();
+      app.gallery.renderPhotos();
+      await window.PixoraSync?.syncNow?.({ silent: false });
+      return;
+    }
+
+    const cloudAction = target.closest("[data-cloud-action]");
+    if (cloudAction) {
+      event.stopPropagation();
+      const id = cloudAction.dataset.photoId;
+      if (cloudAction.dataset.cloudAction === "download") await window.PixoraCloudGallery?.downloadPhoto?.(id);
+      if (cloudAction.dataset.cloudAction === "delete") await window.PixoraCloudGallery?.deletePhoto?.(id);
+      return;
+    }
+
+    const cloudCard = target.closest("[data-cloud-photo-card]");
+    if (cloudCard) {
+      window.PixoraCloudGallery?.openCloudPhoto?.(cloudCard.dataset.cloudPhotoCard);
       return;
     }
 
@@ -392,6 +461,10 @@
     if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-photo-card]")) {
       event.preventDefault();
       window.PixoraPhotoActions.open(event.target.dataset.photoCard);
+    }
+    if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-cloud-photo-card]")) {
+      event.preventDefault();
+      window.PixoraCloudGallery?.openCloudPhoto?.(event.target.dataset.cloudPhotoCard);
     }
   });
 
@@ -454,6 +527,7 @@
   document.getElementById("photo-dialog").addEventListener("close", () => {
     document.getElementById("photo-dialog-image").removeAttribute("src");
     app.state.activePhotoId = null;
+    app.state.activeCloudPhoto = null;
   });
   document.getElementById("confirm-dialog").addEventListener("close", () => {
     if (app.confirmResolve) {
@@ -463,7 +537,10 @@
   });
   window.setTimeout(() => document.getElementById("splash").classList.add("is-hidden"), 1250);
   app.gallery.render();
-  app.ready = app.loadLibrary();
+  app.ready = app.loadLibrary().then(async () => {
+    await window.PixoraSync?.init?.();
+    await window.PixoraAuth?.init?.();
+  });
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("./service-worker.js").catch((error) => app.showError(error, "Offline mode could not be enabled."));

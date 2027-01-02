@@ -1,0 +1,176 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model (PIXORA Photo Saver - Standard Edition)
+    // ===============================================================
+    //
+    // Collection: /users/{userId}/photos/{photoId}
+    // Document ID: photoId (string)
+    // Required Fields:
+    //   - uid: string (must equal userId; immutable on update)
+    //   - id: string (must equal photoId; immutable on update)
+    //   - name: string (length 1..255)
+    //   - type: string (enum: 'image/jpeg', 'image/png', 'image/webp')
+    //   - size: number (> 0 && <= 20 * 1024 * 1024)
+    //   - downloadURL: string (length 1..2048, http:// or https://)
+    //   - storagePath: string (length 1..512)
+    //   - favorite: bool
+    //   - albumIds: list (size <= 100)
+    //   - importedAt: number (>= 0)
+    //   - updatedAt: number (>= 0)
+    // Optional Fields:
+    //   - width: number (>= 0)
+    //   - height: number (>= 0)
+    //   - fingerprint: string (length <= 512)
+    //   - trashedAt: null or number (>= 0)
+    //   - lastModified: number (>= 0)
+    //   - uploadedAt: timestamp
+    //
+    // Collection: /users/{userId}/albums/{albumId}
+    // Document ID: albumId (string)
+    // Required Fields:
+    //   - uid: string (must equal userId; immutable on update)
+    //   - id: string (must equal albumId; immutable on update)
+    //   - name: string (length 1..60)
+    //   - photoIds: list (size <= 2000)
+    //   - createdAt: number (>= 0; immutable on update)
+    //   - updatedAt: number (>= 0)
+    // Optional Fields:
+    //   - coverPhotoId: null or string (length 1..128)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the target userId path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that all required fields exist in the incoming document
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Enforce strict schema: reject any unexpected/extraneous fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate string type and inclusive length bounds
+    function isValidString(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    // Validate HTTP/HTTPS URL format and length
+    function isValidUrl(url, maxLen) {
+      return isValidString(url, 1, maxLen) &&
+             (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate non-negative number
+    function isNonNegativeNumber(value) {
+      return value is number && value >= 0;
+    }
+
+    // Ensure immutable fields are not modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidPhoto(data, userId, photoId) {
+      let requiredFields = [
+        'uid', 'id', 'name', 'type', 'size', 'downloadURL',
+        'storagePath', 'favorite', 'albumIds', 'importedAt', 'updatedAt'
+      ];
+      let allowedFields = [
+        'uid', 'id', 'name', 'type', 'size', 'downloadURL',
+        'storagePath', 'favorite', 'albumIds', 'importedAt', 'updatedAt',
+        'width', 'height', 'fingerprint', 'trashedAt', 'lastModified', 'uploadedAt'
+      ];
+
+      return hasRequiredFields(data, requiredFields) &&
+             hasOnlyAllowedFields(data, allowedFields) &&
+             data.uid is string && data.uid == userId &&
+             data.id is string && data.id == photoId &&
+             isValidString(data.name, 1, 255) &&
+             data.type is string && data.type in ['image/jpeg', 'image/png', 'image/webp'] &&
+             data.size is number && data.size > 0 && data.size <= 20 * 1024 * 1024 &&
+             isValidUrl(data.downloadURL, 2048) &&
+             isValidString(data.storagePath, 1, 512) &&
+             data.favorite is bool &&
+             data.albumIds is list && data.albumIds.size() <= 100 &&
+             isNonNegativeNumber(data.importedAt) &&
+             isNonNegativeNumber(data.updatedAt) &&
+             (!('width' in data) || isNonNegativeNumber(data.width)) &&
+             (!('height' in data) || isNonNegativeNumber(data.height)) &&
+             (!('fingerprint' in data) || isValidString(data.fingerprint, 0, 512)) &&
+             (!('trashedAt' in data) || data.trashedAt == null || isNonNegativeNumber(data.trashedAt)) &&
+             (!('lastModified' in data) || isNonNegativeNumber(data.lastModified)) &&
+             (!('uploadedAt' in data) || data.uploadedAt is timestamp);
+    }
+
+    function isValidAlbum(data, userId, albumId) {
+      let requiredFields = ['uid', 'id', 'name', 'photoIds', 'createdAt', 'updatedAt'];
+      let allowedFields = ['uid', 'id', 'name', 'photoIds', 'createdAt', 'updatedAt', 'coverPhotoId'];
+
+      return hasRequiredFields(data, requiredFields) &&
+             hasOnlyAllowedFields(data, allowedFields) &&
+             data.uid is string && data.uid == userId &&
+             data.id is string && data.id == albumId &&
+             isValidString(data.name, 1, 60) &&
+             data.photoIds is list && data.photoIds.size() <= 2000 &&
+             isNonNegativeNumber(data.createdAt) &&
+             isNonNegativeNumber(data.updatedAt) &&
+             (!('coverPhotoId' in data) || data.coverPhotoId == null || isValidString(data.coverPhotoId, 1, 128));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // User-owned photos subcollection
+      match /photos/{photoId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidPhoto(request.resource.data, userId, photoId);
+        allow update: if isOwner(userId) &&
+                         isValidPhoto(request.resource.data, userId, photoId) &&
+                         areImmutableFieldsUnchanged(['uid', 'id']);
+        allow delete: if isOwner(userId);
+      }
+
+      // User-owned albums subcollection
+      match /albums/{albumId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidAlbum(request.resource.data, userId, albumId);
+        allow update: if isOwner(userId) &&
+                         isValidAlbum(request.resource.data, userId, albumId) &&
+                         areImmutableFieldsUnchanged(['uid', 'id', 'createdAt']);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -34,6 +34,9 @@
       <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
       <symbol id="i-restore" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5m4-1v5l3 2"/></symbol>
       <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-.8L20 7.2a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/></symbol>
+      <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H7a5 5 0 0 1-.4-9.98A7 7 0 0 1 20 11a4 4 0 0 1-2.5 8Z"/></symbol>
+      <symbol id="i-sync" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
     </svg>
 
     <div class="splash" id="splash" aria-label="Loading PIXORA">
@@ -57,12 +60,13 @@
           <button class="nav-link" data-page="gallery"><svg><use href="#i-grid"/></svg><span>Gallery</span><span class="nav-count" id="gallery-nav-count">0</span></button>
           <button class="nav-link" data-page="favorites"><svg><use href="#i-heart"/></svg><span>Favorites</span></button>
           <button class="nav-link" data-page="albums"><svg><use href="#i-album"/></svg><span>Albums</span></button>
+          <button class="nav-link" data-page="cloud"><svg><use href="#i-cloud"/></svg><span>Cloud</span><span class="nav-count" id="cloud-nav-count">0</span></button>
           <button class="nav-link" data-page="trash"><svg><use href="#i-trash"/></svg><span>Trash</span><span class="nav-count" id="trash-nav-count">0</span></button>
         </nav>
         <div class="sidebar-bottom">
-          <div class="storage-card"><span class="storage-orb"></span><strong>Your memories stay yours.</strong><p>Photos stay on this device and are never uploaded.</p></div>
+          <div class="storage-card"><span class="storage-orb"></span><strong>Hybrid offline + cloud</strong><p>Photos stay on this device and sync privately when signed in.</p></div>
           <button class="nav-link" data-page="settings"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
-          <div class="sidebar-user"><div class="avatar">P</div><div><strong>Photo space</strong><small>Personal library</small></div></div>
+          <button class="sidebar-user" id="sidebar-user" type="button"><div class="avatar">P</div><div><strong>Photo space</strong><small>Personal library</small></div></button>
         </div>
       </aside>
 
@@ -71,11 +75,12 @@
           <div class="mobile-brand"><img src="assets/logo.svg" alt=""><span>PIXORA</span></div>
           <div class="breadcrumb"><span>Workspace</span><span class="crumb-slash">/</span><strong id="page-title">Home</strong></div>
           <div class="top-actions">
+            <span class="network-pill is-online" data-network-indicator title="Internet connectivity"><i aria-hidden="true"></i><span data-network-label>Online</span></span>
             <button class="icon-button notification-button" id="notifications-button" aria-label="Notifications"><svg><use href="#i-bell"/></svg><i></i></button>
-            <button class="profile-button" id="profile-button" aria-label="Profile information"><span class="avatar">P</span><span class="profile-name">My space</span><svg><use href="#i-more"/></svg></button>
+            <button class="profile-button" id="profile-button" aria-label="Account and profile"><span class="avatar">P</span><span class="profile-name">My space</span><svg><use href="#i-more"/></svg></button>
           </div>
         </header>
-        <div class="selection-toolbar" id="selection-toolbar" hidden><span id="selection-count">0 selected</span><button class="text-button" id="select-all-visible">Select all visible</button><button class="text-button" id="bulk-favorite">Add to favorites</button><button class="text-button" id="bulk-album">Add to album</button><button class="text-button" id="bulk-download">Download selected</button><button class="button button-danger" id="bulk-trash"><svg><use href="#i-trash"/></svg> Move to trash</button><button class="text-button" id="clear-selection">Cancel</button></div>
+        <div class="selection-toolbar" id="selection-toolbar" hidden><span id="selection-count">0 selected</span><button class="text-button" id="select-all-visible">Select all visible</button><button class="text-button" id="bulk-favorite">Add to favorites</button><button class="text-button" id="bulk-album">Add to album</button><button class="text-button" id="bulk-cloud-upload">Upload to cloud</button><button class="text-button" id="bulk-download">Download selected</button><button class="button button-danger" id="bulk-trash"><svg><use href="#i-trash"/></svg> Move to trash</button><button class="text-button" id="clear-selection">Cancel</button></div>
 
         <section class="page-section active" id="page-home" data-title="Home">
           <section class="welcome-card">
@@ -135,6 +140,65 @@
           <div class="empty-state compact-empty" id="albums-empty"><div class="empty-art album-empty"><svg><use href="#i-album"/></svg></div><h3>Make room for a new chapter</h3><p>Create an album and give your favorite moments a place of their own.</p><button class="button button-primary" data-action="create-album"><svg><use href="#i-plus"/></svg> Create an album</button></div>
         </section>
 
+        <section class="page-section" id="page-cloud" data-title="Cloud">
+          <div class="page-intro">
+            <div><span class="eyebrow"><svg><use href="#i-cloud"/></svg> YOUR CLOUD VAULT</span><h1>Cloud Photos</h1><p>Private Firebase backup &amp; cross-device synchronization.</p></div>
+            <div class="cloud-intro-actions">
+              <button class="button button-quiet" id="cloud-upload-local-btn" hidden><svg><use href="#i-upload"/></svg> Upload local</button>
+              <button class="button button-primary" id="sync-now-btn"><svg><use href="#i-sync"/></svg> Sync Now</button>
+            </div>
+          </div>
+
+          <div class="cloud-gate-card" id="cloud-config-notice" hidden>
+            <div class="dialog-symbol"><svg><use href="#i-cloud"/></svg></div>
+            <span class="eyebrow">FIREBASE SETUP</span>
+            <h2>Connect your Firebase project</h2>
+            <p>Add your Firebase Web App credentials in <code>js/firebase.js</code> or configure them right here to enable Authentication, Cloud Storage, and Firestore sync.</p>
+            <div class="cloud-gate-actions">
+              <button class="button button-primary" id="cloud-configure-btn"><svg><use href="#i-settings"/></svg> Configure Firebase</button>
+            </div>
+          </div>
+
+          <div class="cloud-gate-card" id="cloud-auth-gate" hidden>
+            <div class="dialog-symbol"><svg><use href="#i-lock"/></svg></div>
+            <span class="eyebrow">PRIVATE CLOUD BACKUP</span>
+            <h2>Sign in to PIXORA Cloud</h2>
+            <p>Keep your photos, albums, and favorites privately backed up under your personal account.</p>
+            <div class="cloud-gate-actions">
+              <button class="button button-primary" id="cloud-signin-btn">Sign In</button>
+              <button class="button button-quiet" id="cloud-signup-btn">Create Account</button>
+            </div>
+          </div>
+
+          <div id="cloud-authenticated-view" hidden>
+            <section class="cloud-dashboard" aria-label="Cloud storage dashboard">
+              <div class="cloud-status-bar">
+                <div class="cloud-status-meta">
+                  <span class="cloud-status-badge is-neutral" id="cloud-backup-badge">Ready</span>
+                  <span class="cloud-sync-time">Last sync: <strong id="cloud-last-sync">Never synced</strong></span>
+                </div>
+                <button class="button button-danger" id="cloud-retry-failed-btn" hidden><svg><use href="#i-sync"/></svg> Retry failed</button>
+              </div>
+              <div class="cloud-dashboard-grid">
+                <article class="stat-card"><div class="stat-icon violet"><svg><use href="#i-image"/></svg></div><div class="stat-copy"><span>Local photos</span><strong id="cloud-stat-local">0</strong><small>Stored on device</small></div></article>
+                <article class="stat-card"><div class="stat-icon rose"><svg><use href="#i-cloud"/></svg></div><div class="stat-copy"><span>Cloud photos</span><strong id="cloud-stat-cloud">0</strong><small>Backed up online</small></div></article>
+                <article class="stat-card"><div class="stat-icon gold"><svg><use href="#i-upload"/></svg></div><div class="stat-copy"><span>Pending uploads</span><strong id="cloud-stat-pending">0</strong><small>Waiting to sync</small></div></article>
+                <article class="stat-card"><div class="stat-icon danger"><svg><use href="#i-info"/></svg></div><div class="stat-copy"><span>Failed uploads</span><strong id="cloud-stat-failed">0</strong><small>Needs retry</small></div></article>
+              </div>
+              <div class="sync-progress-banner" id="sync-progress-banner" hidden>
+                <span class="loader sync-spinner" aria-hidden="true"></span>
+                <span id="sync-progress-text">Synchronizing with PIXORA Cloud…</span>
+                <progress id="sync-progress-bar" max="1" value="0"></progress>
+              </div>
+            </section>
+
+            <div class="empty-state compact-empty" id="cloud-loading" hidden><span class="loader" aria-hidden="true"></span><h3>Loading cloud photos…</h3><p>Fetching your private library from Firestore.</p></div>
+            <div class="empty-state compact-empty" id="cloud-error" hidden><div class="empty-art"><svg><use href="#i-info"/></svg></div><h3>Could not load cloud photos</h3><p id="cloud-error-text">Please check your connection and Firebase rules.</p></div>
+            <div class="photo-grid gallery-grid" id="cloud-gallery-grid"></div>
+            <div class="empty-state compact-empty" id="cloud-empty" hidden><div class="empty-art"><svg><use href="#i-cloud"/></svg></div><h3>No cloud photos yet</h3><p>Upload photos from your device or click Sync Now to back up your local library.</p><button class="button button-primary" data-action="add-photos"><svg><use href="#i-upload"/></svg> Add &amp; Upload Photos</button></div>
+          </div>
+        </section>
+
         <section class="page-section" id="page-trash" data-title="Trash">
           <div class="page-intro"><div><span class="eyebrow">RECENTLY REMOVED</span><h1>Trash</h1><p>Restore photos or permanently remove them from this device.</p></div><button class="button button-danger" id="empty-trash"><svg><use href="#i-trash"/></svg> Clear trash</button></div>
           <div class="photo-grid gallery-grid" id="trash-grid"></div>
@@ -143,7 +207,13 @@
 
         <section class="page-section" id="page-settings" data-title="Settings">
           <div class="page-intro"><div><span class="eyebrow">YOUR PIXORA</span><h1>Settings</h1><p>A few details about how this photo space works.</p></div></div>
-          <div class="settings-card"><div class="settings-row"><div class="settings-mark"><svg><use href="#i-image"/></svg></div><div><strong>Offline photo library</strong><p>Photos are stored privately on this device with IndexedDB. They are not uploaded to a server.</p></div><span class="status-pill">SAVED OFFLINE</span></div><div class="settings-row"><div class="settings-mark"><svg><use href="#i-album"/></svg></div><div><strong>Albums and favorites</strong><p>Albums, favorites, and photo assignments are restored automatically after a page refresh.</p></div></div><div class="settings-row"><div class="settings-mark"><svg><use href="#i-trash"/></svg></div><div><strong>Clear photo library</strong><p>Remove all saved photos, albums, and favorites from this browser.</p></div><button class="button button-danger" id="clear-library">Clear library</button></div><div class="settings-footnote">PIXORA runs entirely in your browser. Your selected images never leave your device.</div></div>
+          <div class="settings-card">
+            <div class="settings-row"><div class="settings-mark"><svg><use href="#i-cloud"/></svg></div><div><strong id="settings-account-title">PIXORA Cloud Account</strong><p id="settings-account-desc">Sign in to sync your photos, albums, and favorites across devices.</p></div><div class="settings-row-actions"><button class="button button-quiet" id="settings-firebase-config-btn">Firebase Config</button><button class="button button-primary" id="settings-account-btn">Sign In</button></div></div>
+            <div class="settings-row"><div class="settings-mark"><svg><use href="#i-image"/></svg></div><div><strong>Offline + Cloud photo library</strong><p>Photos are stored locally with IndexedDB so you can view them offline, and synced to your private Firebase Cloud when signed in.</p></div><span class="status-pill">HYBRID STORAGE</span></div>
+            <div class="settings-row"><div class="settings-mark"><svg><use href="#i-album"/></svg></div><div><strong>Albums and favorites</strong><p>Albums, favorites, and photo assignments are preserved locally and synchronized with Firestore.</p></div></div>
+            <div class="settings-row"><div class="settings-mark"><svg><use href="#i-trash"/></svg></div><div><strong>Clear local photo library</strong><p>Remove all locally cached photos, albums, and sync queue from this browser.</p></div><button class="button button-danger" id="clear-library">Clear library</button></div>
+            <div class="settings-footnote">PIXORA works offline-first with IndexedDB and syncs privately with Firebase using user-owned Security Rules.</div>
+          </div>
         </section>
       </main>
 
@@ -152,6 +222,7 @@
         <button class="bottom-link" data-page="gallery"><svg><use href="#i-grid"/></svg><span>Gallery</span></button>
         <button class="bottom-link" data-page="favorites"><svg><use href="#i-heart"/></svg><span>Favorites</span></button>
         <button class="bottom-link" data-page="albums"><svg><use href="#i-album"/></svg><span>Albums</span></button>
+        <button class="bottom-link" data-page="cloud"><svg><use href="#i-cloud"/></svg><span>Cloud</span></button>
         <button class="bottom-link" data-page="trash"><svg><use href="#i-trash"/></svg><span>Trash</span></button>
         <button class="bottom-link" data-page="settings"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
       </nav>
@@ -182,7 +253,80 @@
       <div class="dialog-symbol"><svg><use href="#i-trash"/></svg></div><span class="eyebrow">PLEASE CONFIRM</span><h2 id="confirm-title">Are you sure?</h2><p id="confirm-copy"></p>
       <div class="dialog-actions"><button class="button button-quiet" id="confirm-cancel">Cancel</button><button class="button button-danger" id="confirm-accept">Continue</button></div>
     </dialog>
+    <dialog class="app-dialog auth-dialog" id="auth-dialog">
+      <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Close"><svg><use href="#i-close"/></svg></button></form>
+      <div class="dialog-symbol"><svg><use href="#i-lock"/></svg></div>
+      <span class="eyebrow">PIXORA ACCOUNT</span>
+      <h2 id="auth-dialog-title">Welcome back</h2>
+      <p id="auth-dialog-copy">Sign in to sync your photos, albums, and favorites.</p>
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-tab="signin">Sign In</button>
+        <button type="button" class="auth-tab" data-auth-tab="signup">Create Account</button>
+        <button type="button" class="auth-tab" data-auth-tab="reset">Forgot Password</button>
+      </div>
+      <div class="auth-message" id="auth-message" hidden></div>
+      <form id="auth-form" class="auth-form">
+        <div id="auth-name-group" hidden>
+          <label class="field-label" for="auth-name">Full name</label>
+          <input class="app-input" id="auth-name" type="text" maxlength="60" placeholder="e.g. Ajeet Kumar" autocomplete="name">
+        </div>
+        <div>
+          <label class="field-label" for="auth-email">Email address</label>
+          <input class="app-input" id="auth-email" type="email" required placeholder="you@example.com" autocomplete="email">
+        </div>
+        <div id="auth-password-group">
+          <label class="field-label" for="auth-password">Password</label>
+          <input class="app-input" id="auth-password" type="password" minlength="6" required placeholder="At least 6 characters" autocomplete="current-password">
+        </div>
+        <button type="submit" class="button button-primary auth-submit" id="auth-submit-btn">Sign In</button>
+      </form>
+      <div class="auth-divider" id="auth-divider"><span>or</span></div>
+      <button type="button" class="button button-quiet auth-google-btn" id="auth-google-btn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.5a4.7 4.7 0 0 1-2 3.1v2.6h3.2c1.9-1.8 3.1-4.4 3.1-7.5Z"/><path fill="currentColor" d="M12 22c2.7 0 5-.9 6.7-2.4l-3.2-2.6c-.9.6-2.1 1-3.5 1-2.7 0-5-1.8-5.8-4.3H2.9v2.7A10 10 0 0 0 12 22Z"/><path fill="currentColor" d="M6.2 13.7A6 6 0 0 1 6.2 10V7.3H2.9a10 10 0 0 0 0 9.4l3.3-3Z"/><path fill="currentColor" d="M12 6c1.5 0 2.8.5 3.9 1.5l2.9-2.9A10 10 0 0 0 2.9 7.3l3.3 2.7C7 7.8 9.3 6 12 6Z"/></svg>
+        Continue with Google
+      </button>
+    </dialog>
+    <dialog class="app-dialog profile-dialog" id="profile-dialog">
+      <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Close"><svg><use href="#i-close"/></svg></button></form>
+      <div class="profile-header">
+        <div class="avatar profile-modal-avatar" id="profile-modal-avatar">P</div>
+        <div>
+          <span class="eyebrow">SIGNED IN</span>
+          <h2 id="profile-display-name">User</h2>
+          <p id="profile-email" class="profile-email"></p>
+          <small id="profile-uid" class="profile-uid"></small>
+        </div>
+      </div>
+      <div class="dialog-actions profile-actions">
+        <button type="button" class="button button-quiet" id="profile-reset-password">Send Password Reset</button>
+        <button type="button" class="button button-danger" id="logout-btn">Sign Out</button>
+      </div>
+    </dialog>
+    <dialog class="app-dialog firebase-config-dialog" id="firebase-config-dialog">
+      <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Close"><svg><use href="#i-close"/></svg></button></form>
+      <div class="dialog-symbol"><svg><use href="#i-cloud"/></svg></div>
+      <span class="eyebrow">FIREBASE WEB CONFIG</span>
+      <h2>Configure Firebase</h2>
+      <p>Paste your Firebase Web App credentials from Project Settings. Saved in this browser's localStorage.</p>
+      <form id="firebase-config-form" class="auth-form">
+        <input class="app-input" name="apiKey" required placeholder="apiKey">
+        <input class="app-input" name="authDomain" required placeholder="authDomain (e.g. your-app.firebaseapp.com)">
+        <input class="app-input" name="projectId" required placeholder="projectId">
+        <input class="app-input" name="storageBucket" required placeholder="storageBucket (e.g. your-app.firebasestorage.app)">
+        <input class="app-input" name="messagingSenderId" placeholder="messagingSenderId (optional)">
+        <input class="app-input" name="appId" required placeholder="appId">
+        <div class="dialog-actions">
+          <button type="button" class="button button-quiet" id="firebase-config-clear">Reset</button>
+          <button type="submit" class="button button-primary">Save &amp; Connect</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="js/firebase.js"></script>
     <script src="js/storage.js" defer></script>
+    <script src="js/auth.js" defer></script>
+    <script src="js/cloud-storage.js" defer></script>
+    <script src="js/sync-manager.js" defer></script>
+    <script src="js/cloud-gallery.js" defer></script>
     <script src="js/search.js" defer></script>
     <script src="js/favorites.js" defer></script>
     <script src="js/albums.js" defer></script>

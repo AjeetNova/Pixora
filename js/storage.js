@@ -2,7 +2,7 @@
   "use strict";
 
   const DATABASE = "pixora-library";
-  const VERSION = 4;
+  const VERSION = 5;
   let connection;
 
   function requestResult(request) {
@@ -37,6 +37,9 @@
         const state = db.objectStoreNames.contains("state")
           ? transaction.objectStore("state")
           : db.createObjectStore("state");
+        if (!db.objectStoreNames.contains("syncQueue")) {
+          db.createObjectStore("syncQueue", { keyPath: "id" });
+        }
 
         if (!photos.indexNames.contains("trashedAt")) photos.createIndex("trashedAt", "trashedAt");
         if (!photos.indexNames.contains("name")) photos.createIndex("name", "name");
@@ -184,12 +187,42 @@
     return [...trashedIds];
   }
 
+  async function getState(key) {
+    const db = await open();
+    const transaction = db.transaction("state", "readonly");
+    const result = await requestResult(transaction.objectStore("state").get(key));
+    await transactionResult(transaction);
+    return result;
+  }
+
+  async function setState(key, value) {
+    const db = await open();
+    const transaction = db.transaction("state", "readwrite");
+    transaction.objectStore("state").put(value, key);
+    await transactionResult(transaction);
+  }
+
+  async function deleteSyncItem(id) {
+    const db = await open();
+    const transaction = db.transaction("syncQueue", "readwrite");
+    transaction.objectStore("syncQueue").delete(id);
+    await transactionResult(transaction);
+  }
+
+  async function clearSyncQueue() {
+    const db = await open();
+    const transaction = db.transaction("syncQueue", "readwrite");
+    transaction.objectStore("syncQueue").clear();
+    await transactionResult(transaction);
+  }
+
   async function clearLibrary() {
     const db = await open();
-    const transaction = db.transaction(["photos", "albums", "state"], "readwrite");
+    const transaction = db.transaction(["photos", "albums", "state", "syncQueue"], "readwrite");
     transaction.objectStore("photos").clear();
     transaction.objectStore("albums").clear();
     transaction.objectStore("state").clear();
+    transaction.objectStore("syncQueue").clear();
     await transactionResult(transaction);
   }
 
@@ -205,6 +238,12 @@
     deleteAlbum,
     deletePhoto,
     clearTrash,
-    clearLibrary
+    clearLibrary,
+    getState,
+    setState,
+    getSyncQueue: () => getAll("syncQueue"),
+    putSyncItem: (item) => put("syncQueue", item),
+    deleteSyncItem,
+    clearSyncQueue
   });
 })();

@@ -9,6 +9,7 @@
     const photo = getPhoto(id);
     if (!photo || photo.trashedAt) return;
     const app = window.Pixora;
+    app.state.activeCloudPhoto = null;
     app.state.activePhotoId = id;
     const image = document.getElementById("photo-dialog-image");
     image.src = photo.url;
@@ -39,6 +40,11 @@
   }
 
   function download(id) {
+    const app = window.Pixora;
+    if (!id && app.state.activeCloudPhoto) {
+      window.PixoraCloudGallery?.downloadPhoto?.(app.state.activeCloudPhoto.id);
+      return;
+    }
     const photo = getPhoto(id);
     if (!photo || photo.trashedAt) return;
     const anchor = document.createElement("a");

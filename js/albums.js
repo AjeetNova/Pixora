@@ -57,6 +57,7 @@
       await window.PixoraStorage.saveAlbum(album);
       if (current) Object.assign(current, album);
       else app.state.albums.push(album);
+      window.PixoraSync?.enqueueAlbumSync?.(current || album);
       document.getElementById("album-dialog").close();
       app.gallery.render();
       if (!current) app.navigate("albums");
@@ -73,9 +74,13 @@
     if (!await app.confirm("Delete album?", `Delete “${album.name}”? The photos inside will stay in your library.`, "Delete album")) return;
     try {
       await window.PixoraStorage.deleteAlbum(id);
+      window.PixoraSync?.enqueueAlbumDelete?.(id);
       app.state.albums.splice(app.state.albums.indexOf(album), 1);
       app.state.photos.forEach((photo) => {
-        photo.albumIds = (photo.albumIds || []).filter((albumId) => albumId !== id);
+        if ((photo.albumIds || []).includes(id)) {
+          photo.albumIds = (photo.albumIds || []).filter((albumId) => albumId !== id);
+          window.PixoraSync?.enqueueMetadataUpdate?.(photo);
+        }
       });
       if (app.state.activeAlbumId === id) app.state.activeAlbumId = null;
       if (app.state.albumFilter === id) app.state.albumFilter = "";
@@ -102,8 +107,10 @@
         members.add(id);
         const photo = app.state.photos.find((entry) => entry.id === id);
         photo.albumIds = [...new Set([...(photo.albumIds || []), albumId])];
+        window.PixoraSync?.enqueueMetadataUpdate?.(photo);
       });
       album.photoIds = [...members];
+      window.PixoraSync?.enqueueAlbumSync?.(album);
       app.gallery.render();
       app.showToast(`Added ${photoIds.length} ${photoIds.length === 1 ? "photo" : "photos"} to “${album.name}”.`);
       return true;
@@ -122,8 +129,12 @@
       const removed = new Set(ids);
       album.photoIds = (album.photoIds || []).filter((id) => !removed.has(id));
       app.state.photos.forEach((photo) => {
-        if (removed.has(photo.id)) photo.albumIds = (photo.albumIds || []).filter((id) => id !== albumId);
+        if (removed.has(photo.id)) {
+          photo.albumIds = (photo.albumIds || []).filter((id) => id !== albumId);
+          window.PixoraSync?.enqueueMetadataUpdate?.(photo);
+        }
       });
+      window.PixoraSync?.enqueueAlbumSync?.(album);
       app.gallery.render();
       app.showToast("Removed from album. The original photo is still in your gallery.");
     } catch (error) {

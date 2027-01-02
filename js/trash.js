@@ -11,6 +11,7 @@
     app.gallery.render();
     try {
       await window.PixoraStorage.updatePhoto(id, { trashedAt });
+      window.PixoraSync?.enqueueMetadataUpdate?.(photo);
       app.showToast("Photo moved to Trash. You can restore it any time.");
     } catch (error) {
       delete photo.trashedAt;
@@ -28,6 +29,7 @@
     app.gallery.render();
     try {
       await window.PixoraStorage.updatePhoto(id, { trashedAt: null });
+      window.PixoraSync?.enqueueMetadataUpdate?.(photo);
       app.showToast("Photo restored to your gallery.");
     } catch (error) {
       photo.trashedAt = trashedAt;
